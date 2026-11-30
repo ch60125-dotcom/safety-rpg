@@ -413,13 +413,14 @@
         <label>密碼：<input id="inPin" maxlength="4" inputmode="numeric" placeholder="4位數" autocomplete="off" style="width:84px"></label>
         <label>暱稱：<input id="inName" maxlength="8" placeholder="例如：小勇士" style="width:170px"></label>
       </div>
-      <div class="tnote">🏆 排行榜會公開「班級＋暱稱」，請不要用真實姓名。☁️ 進度存在雲端，換電腦輸入班級、座號、密碼就能接著玩。</div>
+      <div class="tnote">🏆 排行榜會公開「班級＋暱稱」，請不要用真實姓名。☁️ 進度存在雲端，換電腦輸入班級、座號、密碼就能接著玩。<br>👀 家長、來賓想先看看：按「訪客試玩」，不用填資料，成績不會上傳。</div>
       <div class="terr" id="tErr"></div>
       <div style="margin-top:10px;font-weight:bold;font-size:18px">選擇造型：</div>
       <div id="looks"></div>
       <div class="tbtns">
         <button class="big" id="btnNew">▶ 開始新遊戲</button>
         <button class="big alt hidden" id="btnLoad">📂 繼續遊戲</button>
+        <button class="big alt" id="btnGuest" title="不用填資料，成績不上傳">👀 訪客試玩</button>
         <button class="big alt" id="btnBoardT">🏆 排行榜</button>
       </div>
       <div class="topt"><button id="tMute">🔊 音效：開</button><button id="tSlow">🐢 地震反應時間：3 秒</button><button id="tRead">🔈 自動朗讀：關</button><button id="tLite">🔋 省電：關</button><button id="tReport">📊 老師報表</button></div>
@@ -2443,7 +2444,7 @@ function save(){
   if(!S) return;
   const pp = CEL ? CEL.p : P;   // 慶典時玩家被移到操場：存原本的位置
   S.x=pp.x; S.y=pp.y; S.dir=pp.dir;
-  try{ localStorage.setItem(S.seat ? seatKey(S.cls, S.seat) : 'campusGuardianSave', JSON.stringify(S)); }catch(e){}
+  try{ localStorage.setItem(S.guest ? 'cgGuest' : S.seat ? seatKey(S.cls, S.seat) : 'campusGuardianSave', JSON.stringify(S)); }catch(e){}
   cloudMark();
 }
 function loadSave(){
@@ -3430,7 +3431,7 @@ function updateHUD(pop){
   if(!S) return;
   const lv = level();
   $('#hLvN').textContent = lv;
-  $('#hName').textContent = (S.cls ? S.cls+' ' : '') + S.name;
+  $('#hName').textContent = S.guest ? '👀 ' + S.name : (S.cls ? S.cls+' ' : '') + S.name;
   $('#hTitle').textContent = (S.perfect ? '🌟 完美守護者' : S.done ? '👑 校園守護者' : LV_TITLES[Math.min(lv-1, LV_TITLES.length-1)]) + `｜⭐ ${calcScore()} 分`;
   $('#hExp').style.width = ((S.exp%60)/60*100)+'%';
   $('#hCoin').textContent = S.coins||0;
@@ -4691,7 +4692,7 @@ function compassPoint(n){
 let boardScope = 'class', boardReq = 0;   // 預設先看本班排行（沒有班級時自動改成全校）
 function boardOpen(){ return !$('#panel').classList.contains('hidden') && $('#panel').dataset.mode==='board'; }
 function submitScore(quiet){
-  if(!SCRIPT_URL || !S || !S.cls || !S.sid) return;
+  if(!SCRIPT_URL || !S || S.guest || !S.cls || !S.sid) return;   // 訪客不上傳成績
   // 參數名稱用 pid：Google 會攔截名為 sid 的網址參數
   const q = new URLSearchParams({action:'submit', pid:S.sid, cls:S.cls, nick:S.name, score:calcScore(), badges:badgeCount(), hidden:hqDoneCount(), done:S.done?1:0, time:Math.round(S.playT||0)});
   S.pendUp = true; upT = 0;
@@ -4722,7 +4723,7 @@ function showBoard(scope){
     <div class="bscroll" id="bList"><div class="bmsg">讀取中……</div></div>
     <div style="margin-top:10px;display:flex;gap:10px;align-items:center">
       <button class="cbtn" id="bClose">關閉</button>
-      <small style="color:#8a6127">積分相同時，徽章多、時間短的排前面。練習模式不計分。</small>
+      <small style="color:#8a6127">${S && S.guest ? '👀 訪客模式：你的成績不會上傳到排行榜。' : '積分相同時，徽章多、時間短的排前面。練習模式不計分。'}</small>
     </div>`;
   p.classList.remove('hidden');
   $('#bClose').onclick = closeBoard;
@@ -4927,9 +4928,9 @@ function todayCheck(){
 setInterval(todayCheck, 1500);
 
 /* ---------------- 📊 老師報表：錯題統計（上傳到排行榜試算表的「錯題統計」） ---------------- */
-function qlog(id, ok){ if(!S || !id) return; S.qpend = S.qpend||{}; const a = S.qpend[id] = S.qpend[id]||[0,0]; a[ok?0:1]++; }
+function qlog(id, ok){ if(!S || !id || S.guest) return; S.qpend = S.qpend||{}; const a = S.qpend[id] = S.qpend[id]||[0,0]; a[ok?0:1]++; }
 function sendStats(){
-  if(!SCRIPT_URL || !S || !S.cls || !S.sid || !S.qpend || !Object.keys(S.qpend).length) return;
+  if(!SCRIPT_URL || !S || S.guest || !S.cls || !S.sid || !S.qpend || !Object.keys(S.qpend).length) return;
   const send = S.qpend; S.qpend = {};
   const back = ()=>{ S.qpend = S.qpend||{}; for(const k in send){ const a = S.qpend[k] = S.qpend[k]||[0,0]; a[0] += send[k][0]; a[1] += send[k][1]; } save(); };
   const q = new URLSearchParams({action:'stats', pid:S.sid, cls:S.cls, ql:JSON.stringify(send)});
@@ -5003,7 +5004,7 @@ let DEV = ''; try{ DEV = localStorage.getItem('cgDev') || ''; if(!DEV){ DEV = Ma
 const CLOUD_SKIP = new Set(['x','y','dir','playT','cloudAt','cloudOk','dev']);
 function cloudSigOf(){ return JSON.stringify(S, (k, v)=>CLOUD_SKIP.has(k) ? undefined : v); }
 function cloudPost(params){ return fetch(SCRIPT_URL, {method:'POST', body:new URLSearchParams(params)}).then(r=>r.json()); }
-function cloudReady(){ return !!(SCRIPT_URL && S && S.cls && S.seat && /^\d{4}$/.test(S.pin||'')); }
+function cloudReady(){ return !!(SCRIPT_URL && S && !S.guest && S.cls && S.seat && /^\d{4}$/.test(S.pin||'')); }
 function setCloudState(st){
   cloudState = st;
   const b = $('#btnCloud'); if(!b) return;
@@ -5306,9 +5307,10 @@ function startGame(data, isNew){
       '找頭上有「！」的五位老師、打倒搗蛋怪獸，就能得到「守護徽章」。集滿 5 枚，到校長室接受最終挑戰！（🎒 書包裡有好用的道具）',
       TOUCH ? '首先……請等小綠人亮起，走斑馬線安全地過馬路進校園！（推左下角的搖桿走路，按「對話」鍵說話）'
             : '首先……請等小綠人亮起，走斑馬線安全地過馬路進校園！（方向鍵移動，空白鍵對話）'
-    ], {name:'旁白'});
+    ], {name:'旁白', onEnd: S.guest ? ()=>toast('👀 訪客模式：進度只存在這台電腦，成績不會上傳排行榜。', true, 4000) : undefined});
   } else {
     toast(`歡迎回來，${S.name}！目前徽章 ${badgeCount()}/5`, true);
+    if(S.guest) toast('👀 訪客模式：進度只存在這台電腦，成績不會上傳排行榜。', true, 4000);
     if(S.pendUp) setTimeout(()=>submitScore(true), 1500);
   }
 }
@@ -5345,6 +5347,14 @@ $('#btnNew').onclick = async ()=>{
   const ns = newSave(name, lookSel<4 ? lookSel : 0, cls); ns.seat = t.seat; ns.pin = pin; ns.custom = Object.assign({}, custom);
   const go = ()=>{ startGame(ns, true); cloudStart(); save(); cloudSave(true); };
   if(cl) showPinCard(ns, go); else go();   // 連不上雲端時不顯示存檔卡
+};
+function guestLoad(){ try{ const t = localStorage.getItem('cgGuest'); const d = t ? JSON.parse(t) : null; return (d && typeof d==='object' && d.guest && d.name) ? d : null; }catch(e){ return null; } }
+$('#btnGuest').onclick = ()=>{   // 👀 訪客試玩：不用填資料；不上傳排行榜、錯題統計、雲端存檔；進度只存在這台電腦
+  $('#tErr').textContent = '';
+  const old = guestLoad();
+  if(old && confirm(`這台電腦有上次的訪客進度（徽章 ${TOPIC_KEYS.filter(k=>old.badges && old.badges[k]).length}/5）。\n\n按「確定」接著玩，按「取消」重新開始。`)){ sfx('ok'); startGame(old, false); cloudStart(); return; }
+  const ns = newSave('訪客', lookSel<4 ? lookSel : 0, ''); ns.guest = true; ns.custom = Object.assign({}, custom);
+  sfx('ok'); startGame(ns, true); cloudStart(); save();
 };
 $('#btnLoad').onclick = async ()=>{
   const t = titleSlot(), pin = titlePin(), err = $('#tErr');
